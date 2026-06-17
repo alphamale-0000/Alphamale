@@ -1,1 +1,219 @@
-www
+package org.firstinspires.ftc.teamcode;
+
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
+
+@TeleOp(name="SlickTireRobotCentric PRO")
+public class SlickTireRobotCentric extends LinearOpMode {
+    @Override
+    public void runOpMode() throws InterruptedException {
+
+        // --- Servos ---
+        Servo s1 = hardwareMap.get(Servo.class, "s1");
+        Servo s2 = hardwareMap.get(Servo.class, "s2");
+        Servo s3 = hardwareMap.get(Servo.class, "s3");
+        Servo s4 = hardwareMap.get(Servo.class, "s4");
+
+
+        // --- Motors ---
+        DcMotor backLeftMotor =
+                hardwareMap.dcMotor.get("lb");
+
+        DcMotor backRightMotor =
+                hardwareMap.dcMotor.get("rb");
+
+        DcMotor launcher1 =
+                hardwareMap.dcMotor.get("m1");
+
+        DcMotor launcher2 =
+                hardwareMap.dcMotor.get("m2");
+
+        backRightMotor.setDirection(
+                DcMotorSimple.Direction.REVERSE);
+
+        launcher2.setDirection(
+                DcMotorSimple.Direction.REVERSE);
+
+        // Timing
+        long lastMotorUpdate = 0;
+        long lastServoUpdate = 0;
+
+        final long MOTOR_SLEEP = 0;
+        final long SERVO_SLEEP = 180;
+
+        waitForStart();
+
+        if(isStopRequested()) return;
+
+        // Launcher toggle
+        boolean aPressedLast = false;
+        boolean launchersOn = false;
+
+        // Servo toggle
+        boolean s1On = false;
+        boolean s2On = false;
+        boolean s34On = false;
+        boolean aLast = false;
+        boolean bLast = false;
+        boolean yLast = false;
+
+        final double STOP = 0.5;
+        final double RUN = 1.0;
+        s1.setPosition(STOP);
+        s2.setPosition(STOP);
+        s3.setPosition(STOP);
+        s4.setPosition(STOP);
+
+        while(opModeIsActive()) {
+            long currentTime =
+                    System.currentTimeMillis();
+
+            // =========================
+            //        DRIVE
+            // =========================
+
+            if(currentTime-lastMotorUpdate >= MOTOR_SLEEP) {
+                double forward =
+                        -gamepad1.left_stick_y;
+                double turn =
+                        gamepad1.right_stick_x;
+
+                // Deadband
+                if(Math.abs(forward)<0.05)
+                    forward = 0;
+
+                if(Math.abs(turn)<0.05)
+                    turn = 0;
+                // Expo control
+                forward =
+                        Math.copySign(
+                        Math.pow(Math.abs(forward),3),
+                        forward);
+
+                turn =
+                        Math.copySign(
+                        Math.pow(Math.abs(turn),3),
+                        turn);
+                // 고속에서 회전 제한
+                double TURN_LIMIT;
+                if(Math.abs(forward)>0.5)
+                {
+                    TURN_LIMIT = 0.35;
+                }
+                else
+                {
+                    TURN_LIMIT = 0.65;
+                }
+                double turnPower =
+                        turn * TURN_LIMIT;
+                double leftPower =
+                        forward + turnPower;
+                double rightPower =
+                        forward - turnPower;
+
+                // Normalize
+                double max =
+                        Math.max(
+                        Math.abs(leftPower),
+                        Math.abs(rightPower));
+                if(max>1.0)
+                {
+                    leftPower /= max;
+                    rightPower /= max;
+                }
+
+                // 속도 조절
+                double DRIVE_LIMIT;
+                if(gamepad1.right_bumper)
+                {
+                    DRIVE_LIMIT = 1.0;
+                }
+                else
+                {
+                    DRIVE_LIMIT = 0.65;
+                }
+
+                leftPower *= DRIVE_LIMIT;
+                rightPower *= DRIVE_LIMIT;
+                backLeftMotor.setPower(leftPower);
+                backRightMotor.setPower(rightPower);
+                lastMotorUpdate=currentTime;
+            }
+
+            // =========================
+            //      SERVO / LAUNCHER
+            // =========================
+
+            if(currentTime-lastServoUpdate >= SERVO_SLEEP) {
+
+
+
+                // Launcher toggle A
+
+                if(gamepad1.a && !aPressedLast)
+                {
+                    launchersOn =
+                            !launchersOn;
+
+
+                    double power =
+                            launchersOn ? 1.0 : 0.0;
+
+
+                    launcher1.setPower(power);
+                    launcher2.setPower(power);
+                }
+
+
+                aPressedLast =
+                        gamepad1.a;
+
+                // Servo 1
+
+                if(gamepad1.a && !aLast)
+                {
+                    s1On=!s1On;
+
+                    s1.setPosition(
+                    s1On ? RUN : STOP);
+                }
+
+
+                aLast =
+                        gamepad1.a;
+                // Servo 2
+
+                if(gamepad1.b && !bLast)
+                {
+                    s2On=!s2On;
+
+                    s2.setPosition(
+                    s2On ? RUN : STOP);
+                }
+
+
+                bLast =
+                        gamepad1.b;
+
+                // Servo 3+4
+
+                if(gamepad1.y && !yLast)
+                {
+                    s34On=!s34On;
+                    double p =
+                    s34On ? RUN : STOP;
+                    s3.setPosition(p);
+                    s4.setPosition(p);
+                }
+                yLast =
+                        gamepad1.y;
+                lastServoUpdate=currentTime;
+            }
+
+        }
+
+    }
+}
